@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prova aggancio commenti</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 760px; }
+    .tools { position: sticky; top: 0; background: #fff; padding: 8px 0; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #ddd; margin-bottom: 24px; }
+    .tools button { font: inherit; padding: 6px 10px; }
+    .cards { display: flex; gap: 16px; list-style: none; padding: 0; }
+    .cards li { border: 1px solid #ccc; padding: 16px; border-radius: 8px; flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="tools" data-lc-ignore>
+    <span>Cambia la pagina:</span>
+    <button id="add-banner">Aggiungi banner sopra</button>
+    <button id="swap-cards">Scambia le card</button>
+    <button id="wrap-hero">Aggiungi un wrapper</button>
+    <button id="remove-p">Togli il paragrafo</button>
+    <button id="reset">Ricomincia</button>
+  </div>
+  <div id="content"></div>
+  <script type="module" src="/src/demo.ts"></script>
+  <script type="module" src="/src/embed.tsx"></script>
+</body>
+</html>
