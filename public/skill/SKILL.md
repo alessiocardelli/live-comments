@@ -16,7 +16,7 @@ live-comments gira sul server di chi lo usa. `<server>` qui sotto è il suo indi
    - Vite, React, Vue: in `index.html` prima di `</body>` non si può condizionare; aggiungilo da codice in `main` solo se `import.meta.env.DEV`.
    - HTML statico: prima di `</body>`, e ricorda alla persona di toglierlo prima di pubblicare.
    - Se il progetto ha già un modo suo di caricare script solo in sviluppo, usa quello.
-3. **Collega il server MCP.** Serve la chiave agente, diversa dal codice dello script: sta nel comando `claude mcp add` stampato da `npm run setup` insieme allo script. Chiedile di lanciarlo lei nel Terminale (o di incollartelo, se preferisce che lo lanci tu). Ha questa forma:
+3. **Collega il server MCP.** Serve la chiave agente, diversa dal codice dello script: sta nel comando `claude mcp add` stampato da `npm run setup` insieme allo script. Chiedile di lanciarlo lei nel Terminale, dalla cartella del sito (o di incollartelo, se preferisce che lo lanci tu da lì): vale solo per le sessioni aperte in quella cartella. Ha questa forma:
    `claude mcp add --transport http live-comments <server>/api/mcp --header "X-LC-Key: <progetto>:<chiave agente>"`
    La chiave agente non va mai nel codice del sito, nei file del progetto o nei commit.
    Se `live-comments` esiste già con un altro progetto, usa un nome diverso (es. `live-comments-<progetto>`). Il server diventa disponibile dalla sessione successiva: dillo alla persona.

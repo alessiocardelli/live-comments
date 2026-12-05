@@ -62,7 +62,7 @@
   <p>Ricarica la pagina: in basso a destra compare la barra scura. Scrivi il tuo nome e sei dentro.</p>
 
   <h2 id="claude"><span class="step">3</span>Collega Claude Code</h2>
-  <p>Apri il Terminale e incolla il comando stampato al punto 1. Si fa una volta sola, vale per tutte le sessioni.</p>
+  <p>Apri il Terminale nella cartella del sito e incolla il comando stampato al punto 1. Vale per le sessioni di Claude Code aperte in quella cartella.</p>
   <div class="block"><pre>claude mcp add --transport http live-comments <span class="origin">https://il-tuo-server</span>/api/mcp --header "X-LC-Key: progetto:chiave-agente"</pre></div>
   <p>Per controllare, apri Claude Code e scrivi <code>/mcp</code>. Deve comparire <code>live-comments</code> collegato. Se hai più progetti, usa un nome diverso per ognuno (al posto di <code>live-comments</code> scrivi ad esempio <code>commenti-rossi</code>).</p>
 
@@ -91,7 +91,7 @@
     <tr><td>Barra collegata male, errore su <code>/api/auth</code></td><td>Controlla le tre variabili sul server. Serve la Secret key di Liveblocks (<code>sk_</code>), non la Public key (<code>pk_</code>).</td></tr>
     <tr><td>Pallino grigio nella barra</td><td>Non riesce a collegarsi. Di solito è il codice sbagliato o manca la connessione.</td></tr>
     <tr><td>Claude non trova i commenti</td><td>L'indirizzo che gli dai deve essere quello della pagina, compreso il percorso (<code>/prezzi</code> e <code>/</code> sono pagine diverse) e la porta (<code>localhost:3000</code>).</td></tr>
-    <tr><td><code>/mcp</code> dice "non collegato"</td><td>Rilancia il comando stampato al punto 1, con progetto e chiave agente separati da due punti, senza spazi. Il codice dello script qui non funziona.</td></tr>
+    <tr><td><code>/mcp</code> dice "non collegato"</td><td>Rilancia nella cartella del sito il comando stampato al punto 1, con progetto e chiave agente separati da due punti, senza spazi. Il codice dello script qui non funziona.</td></tr>
   </table>
 </main>
 <script>
