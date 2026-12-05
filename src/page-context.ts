@@ -1,12 +1,13 @@
 // Contesto della pagina al momento del commento: dimensioni, scroll ed errori recenti della console.
 // Gli errori si raccolgono da quando parte lo script, gli ultimi 5 finiscono nel commento per l'agente.
 import type { PageContext } from "./room"
+import { redact } from "./redact"
 
 const MAX = 5
 const errors: string[] = []
 
 function push(msg: string) {
-  const line = msg.replace(/\s+/g, " ").trim().slice(0, 300)
+  const line = redact(msg.replace(/\s+/g, " ").trim()).slice(0, 300)
   if (!line || errors[errors.length - 1] === line) return
   errors.push(line)
   if (errors.length > MAX) errors.shift()

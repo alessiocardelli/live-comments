@@ -46,3 +46,23 @@ export function clampBar(p: BarPos, size: { w: number; h: number }, view: { w: n
     y: Math.min(Math.max(8, p.y), Math.max(8, view.h - size.h - 8)),
   }
 }
+
+// barra ridotta a icona: la scelta resta per le visite successive
+const COLLAPSED_KEY = "live-comments:collapsed"
+export function loadCollapsed(): boolean {
+  return localStorage.getItem(COLLAPSED_KEY) === "1"
+}
+export function saveCollapsed(v: boolean) {
+  localStorage.setItem(COLLAPSED_KEY, v ? "1" : "0")
+}
+
+// risposte già lette, per persona: per ogni commento l'id dell'ultima risposta vista
+export type ReadMarks = Record<string, string>
+const readKey = (personId: string) => `live-comments:read:${personId}`
+export function loadRead(personId: string): ReadMarks {
+  const marks = read<ReadMarks>(readKey(personId)) ?? {}
+  return Object.fromEntries(Object.entries(marks).filter((e): e is [string, string] => typeof e[1] === "string"))
+}
+export function saveRead(personId: string, marks: ReadMarks) {
+  localStorage.setItem(readKey(personId), JSON.stringify(marks))
+}

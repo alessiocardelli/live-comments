@@ -4,7 +4,17 @@
   "headers": [
     {
       "source": "/live-comments.js",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
-  ]
+  ],
+  "functions": {
+    "api/mcp.ts": {
+      "maxDuration": 300
+    }
+  }
 }

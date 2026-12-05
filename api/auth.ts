@@ -1,11 +1,11 @@
-// Autenticazione delle stanze: la barra manda progetto e codice, qui controllo il codice
-// (ne tengo solo l'impronta SHA-256) e do un token valido solo per le stanze di quel progetto.
-// Configurazione in LC_PROJECTS (variabile Vercel), esempio:
-// {"design-code": {"codeHash": "…", "rooms": ["lc:design-code.alessiocardelli.com"]}}
+// Autenticazione delle stanze: la barra manda progetto e codice, qui li controllo
+// e do un token valido solo per le stanze di quel progetto (lc:<progetto>/...),
+// firmato con la chiave Liveblocks del progetto. Accetta solo il codice della pagina, mai la chiave agente.
+// Insieme al token manda la chiave pubblica con cui la barra verifica le risposte di Claude
+// e la firma dell'id della persona (vedi signUserId).
 import { Liveblocks } from "@liveblocks/node"
-import { createHash, timingSafeEqual } from "node:crypto"
-
-type Project = { codeHash: string; rooms: string[] }
+import { clientIp, limited } from "./_limit.js"
+import { agentPublicKey, projectSecret, roomPrefix, signUserId, validUserId, validUserSig } from "./_projects.js"
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -17,33 +17,36 @@ function reply(status: number, body: string) {
   return new Response(body, { status, headers: { ...CORS, "content-type": "application/json" } })
 }
 
-function sameHash(code: string, expected: string): boolean {
-  const got = createHash("sha256").update(code).digest()
-  const want = Buffer.from(expected, "hex")
-  return want.length === got.length && timingSafeEqual(got, want)
-}
+const TOO_MANY = '{"error":"troppe richieste"}'
 
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS })
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.LIVEBLOCKS_SECRET_KEY
-  const projects = JSON.parse(process.env.LC_PROJECTS ?? "{}") as Record<string, Project>
-  if (!secret) return reply(500, '{"error":"configurazione mancante"}')
+  const ip = clientIp(request)
+  // ogni cambio di pagina chiede un token: 60 al minuto bastano a chi naviga
+  if (limited("auth", ip, [{ windowMs: 60_000, max: 60 }])) return reply(429, TOO_MANY)
 
-  const input = (await request.json().catch(() => null)) as { room?: string; project?: string; code?: string; userId?: string } | null
-  const project = input?.project ? projects[input.project] : undefined
-  if (!project || typeof input?.code !== "string" || !sameHash(input.code, project.codeHash)) {
-    return reply(403, '{"error":"codice non valido"}')
-  }
-  if (input.room && !project.rooms.some((prefix) => input.room!.startsWith(prefix))) {
-    return reply(403, '{"error":"stanza fuori dal progetto"}')
+  const input = (await request.json().catch(() => null)) as
+    | { room?: string; project?: string; code?: string; userId?: string; userSig?: string }
+    | null
+  // la chiave Liveblocks è quella del progetto: dello studente, o di Alessio per i progetti storici
+  const secret = projectSecret(input?.project, input?.code)
+  if (!secret || !input?.project) return reply(403, '{"error":"codice non valido"}')
+  const prefix = roomPrefix(input.project)
+  if (input.room && !input.room.startsWith(prefix)) return reply(403, '{"error":"stanza fuori dal progetto"}')
+
+  // l'id dell'agente non si prende dal browser; un id non firmato è una persona nuova: massimo 10 all'ora per IP
+  if (input.userId === "claude-agent") return reply(403, '{"error":"id riservato"}')
+  const userId = validUserId(input.userId) ? input.userId : "anonimo"
+  if (!validUserSig(input.project, userId, input.userSig) && limited("auth-new-user", ip, [{ windowMs: 3_600_000, max: 10 }])) {
+    return reply(429, TOO_MANY)
   }
 
-  const userId = (input.userId ?? "anonimo").slice(0, 64)
   const session = new Liveblocks({ secret }).prepareSession(userId)
-  for (const prefix of project.rooms) session.allow(`${prefix}*`, session.FULL_ACCESS)
+  session.allow(`${prefix}*`, session.FULL_ACCESS)
   const { status, body } = await session.authorize()
-  return reply(status, body)
+  if (status !== 200) return reply(status, body)
+  return reply(200, JSON.stringify({ ...JSON.parse(body), agentKey: agentPublicKey(), userSig: signUserId(input.project, userId) }))
 }

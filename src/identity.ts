@@ -8,8 +8,8 @@ export type Person = {
   agent?: boolean
 }
 
-// colori scuri abbastanza da reggere testo bianco (contrasto >= 4.5:1)
-const PALETTE = ["#6d28d9", "#be123c", "#047857", "#b45309", "#1d4ed8", "#a21caf", "#0f766e", "#c2410c"]
+// colori accesi e pastello: reggono testo scuro (#111, contrasto >= 7:1), nessuno vicino all'arancio di Claude
+const PALETTE = ["#7c9cff", "#ff7ab6", "#4ade80", "#ffd23f", "#b794ff", "#38d6e0", "#ff8f8f", "#a3e635"]
 
 const KEY = "live-comments:identity"
 
@@ -27,7 +27,7 @@ export function loadIdentity(): Person | null {
 
 export function saveIdentity(name: string): Person {
   const existing = loadIdentity()
-  const id = existing?.id ?? crypto.randomUUID()
+  const id = existing?.id ?? newId()
   const person: Person = { id, name: name.trim(), color: colorFor(id) }
   localStorage.setItem(KEY, JSON.stringify(person))
   return person
@@ -52,4 +52,24 @@ function isPerson(v: unknown): v is Person {
   if (typeof v !== "object" || v === null) return false
   const o = v as Record<string, unknown>
   return typeof o.id === "string" && typeof o.name === "string" && typeof o.color === "string" && o.name.length > 0
+}
+
+// crypto.randomUUID esiste solo su https e localhost: sui siti in http (es. un IP di rete) serve un'alternativa
+export function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("")
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+// Claude ha sempre il suo arancione, diverso dalle persone: logo nel colore del marchio,
+// stesso arancio acceso del sito, con testo scuro sopra (contrasto circa 7.6:1)
+export const CLAUDE_ORANGE = "#D97757"
+export const CLAUDE_COLOR = "#ff7d45"
+
+export function colorOf(p: Person): string {
+  // il colore si ricava sempre dall'id: chi aveva un colore vecchio salvato prende quello nuovo
+  return p.agent ? CLAUDE_COLOR : colorFor(p.id)
 }

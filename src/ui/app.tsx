@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
 import type { RefObject } from "preact"
 import { capture, resolve, type Anchor } from "../anchor"
-import { initials, loadIdentity, saveIdentity, type Person } from "../identity"
+import { CLAUDE_ORANGE, colorOf, initials, loadIdentity, saveIdentity, type Person } from "../identity"
 import type { CommentData, Connection, Reply, RoomState } from "../room"
-import { isClosed, statusOf, STATUS_LABEL, toMarkdown } from "../comments"
-import { clampBar, loadBarPos, loadSettings, saveBarPos, saveSettings, type BarPos, type Settings } from "../settings"
+import { isClosed, statusOf, STATUS_LABEL, toMarkdown, unreadAgentReplies } from "../comments"
+import { clampBar, loadBarPos, loadCollapsed, loadRead, loadSettings, saveBarPos, saveCollapsed, saveRead, saveSettings, type BarPos, type ReadMarks, type Settings } from "../settings"
+import { verifyReply } from "../signature"
 import { setPaused } from "../pause"
 import { pageContext } from "../page-context"
 
@@ -26,6 +27,7 @@ type Toast = { id: number; text: string; action?: { label: string; run: () => vo
 type ListFilter = "todo" | "closed" | "all"
 
 const TOAST_MS = 5000
+const CLAUDE_TOAST_MS = 10000
 
 export function App({ conn, host, subscribe }: Props) {
   const [me, setMe] = useState<Person | null>(loadIdentity)
@@ -46,8 +48,12 @@ export function App({ conn, host, subscribe }: Props) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 600px)").matches)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [collapsed, setCollapsedState] = useState(loadCollapsed)
   const dockRef = useRef<HTMLDivElement>(null)
   const [tick, setTick] = useState(0)
+  // commenti come li mostra la barra: una risposta resta di Claude solo se la firma del server è valida
+  const [view, setView] = useState<{ loaded: boolean; comments: CommentData[] }>({ loaded: false, comments: [] })
+  const [readMarks, setReadMarks] = useState<ReadMarks>(() => (me ? loadRead(me.id) : {}))
 
   const setSettings = (patch: Partial<Settings>) =>
     setSettingsState((s) => {
@@ -56,10 +62,10 @@ export function App({ conn, host, subscribe }: Props) {
       return next
     })
 
-  const toast = (t: Omit<Toast, "id">) => {
+  const toast = (t: Omit<Toast, "id">, ms = TOAST_MS) => {
     const id = Date.now() + Math.random()
     setToasts((all) => [...all.slice(-2), { ...t, id }])
-    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), TOAST_MS)
+    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), ms)
   }
   const dropToast = (id: number) => setToasts((all) => all.filter((x) => x.id !== id))
 
@@ -68,6 +74,28 @@ export function App({ conn, host, subscribe }: Props) {
   useEffect(() => setEditingId(null), [openId])
 
   useEffect(() => subscribe(setState), [])
+
+  useEffect(() => {
+    let stale = false
+    conn.agentKey.then(async (key) => {
+      const comments = await Promise.all(
+        state.comments.map(async (c) => ({
+          ...c,
+          replies: await Promise.all(
+            c.replies.map(async (r) =>
+              r.author.agent && !(key && (await verifyReply(key, conn.project, c.id, r))) ? { ...r, author: { ...r.author, agent: false } } : r,
+            ),
+          ),
+        })),
+      )
+      if (!stale) setView({ loaded: state.loaded, comments })
+    })
+    return () => {
+      stale = true
+    }
+  }, [state.comments, state.loaded])
+
+  useEffect(() => setReadMarks(me ? loadRead(me.id) : {}), [me?.id])
 
   useEffect(() => {
     conn.setPresence({ person: me })
@@ -188,31 +216,34 @@ export function App({ conn, host, subscribe }: Props) {
   // avvisi per i commenti e le risposte che arrivano dagli altri mentre sei sulla pagina
   const seen = useRef<Set<string> | null>(null)
   useEffect(() => {
-    if (!state.loaded) return
+    if (!view.loaded) return
     const ids = (c: CommentData) => [c.id, ...c.replies.map((r) => r.id)]
     if (!seen.current) {
-      seen.current = new Set(state.comments.flatMap(ids))
+      seen.current = new Set(view.comments.flatMap(ids))
       return
     }
-    for (const c of state.comments) {
+    for (const c of view.comments) {
       if (!seen.current.has(c.id) && c.author.id !== me?.id) {
         toast({ text: `${c.author.name} ha commentato`, onClick: () => openById(c.id) })
       }
       for (const r of c.replies) {
-        if (!seen.current.has(r.id) && r.author.id !== me?.id && seen.current.has(c.id)) {
+        if (seen.current.has(r.id) || r.author.id === me?.id || !seen.current.has(c.id)) continue
+        if (r.author.agent) {
+          toast({ text: isClosed(c) ? "Claude ha chiuso il commento" : "Claude ha risposto", onClick: () => openById(c.id) }, CLAUDE_TOAST_MS)
+        } else {
           toast({ text: `${r.author.name} ha risposto`, onClick: () => openById(c.id) })
         }
       }
       ids(c).forEach((id) => seen.current!.add(id))
     }
-  }, [state.comments, state.loaded])
+  }, [view])
 
   // dove sta ogni commento: l'elemento trovato resta in memoria e si ricerca solo se esce dalla pagina
   const found = useRef(new Map<string, Element | null>())
   const placed: Placed[] = useMemo(() => {
     const recheck = domDirty.current
     domDirty.current = false
-    return state.comments.map((comment, i) => {
+    return view.comments.map((comment, i) => {
       let el = found.current.get(comment.id)
       if (el ? !el.isConnected : recheck || el === undefined) {
         const res = resolve(comment.anchor)
@@ -229,14 +260,19 @@ export function App({ conn, host, subscribe }: Props) {
         box: pageBox(r),
       }
     })
-  }, [state.comments, tick])
+  }, [view.comments, tick])
 
+  const unread = (c: CommentData) => unreadAgentReplies(c, readMarks[c.id])
+  const unreadTotal = placed.reduce((n, p) => n + unread(p.comment), 0)
+  // un commento con risposte di Claude non lette resta sulla pagina, anche se chiuso, finché la persona non lo apre
   const onPage = placed.filter(
-    (p) => !(settings.hideClosed && isClosed(p.comment)) && !(settings.hideTaken && statusOf(p.comment) === "in_progress"),
+    (p) =>
+      unread(p.comment) > 0 ||
+      (!(settings.hideClosed && isClosed(p.comment)) && !(settings.hideTaken && statusOf(p.comment) === "in_progress")),
   )
   const listed = placed.filter((p) => {
     if (onlyMine && p.comment.author.id !== me?.id) return false
-    if (listFilter === "todo") return !isClosed(p.comment)
+    if (listFilter === "todo") return !isClosed(p.comment) || unread(p.comment) > 0
     if (listFilter === "closed") return isClosed(p.comment)
     return true
   })
@@ -255,24 +291,37 @@ export function App({ conn, host, subscribe }: Props) {
   const placedRef = useRef(placed)
   placedRef.current = placed
 
+  // aprire un commento segna come lette le sue risposte, anche quelle che arrivano mentre resta aperto
+  const lastReplyId = openComment?.comment.replies.at(-1)?.id
+  useEffect(() => {
+    if (!me || !openId || !lastReplyId || readMarks[openId] === lastReplyId) return
+    const next = { ...readMarks, [openId]: lastReplyId }
+    setReadMarks(next)
+    saveRead(me.id, next)
+  }, [openId, lastReplyId, me])
+
   // eliminare non chiede conferma: per 5 secondi si può annullare
   const remove = (c: CommentData) => {
+    // si rimette l'originale della stanza, con le risposte di Claude ancora segnate come sue
+    const original = state.comments.find((x) => x.id === c.id) ?? c
     conn.deleteComment(c.id)
     if (openId === c.id) setOpenId(null)
-    toast({ text: "Commento eliminato", action: { label: "Annulla", run: () => conn.restoreComment(c) } })
+    toast({ text: "Commento eliminato", action: { label: "Annulla", run: () => conn.restoreComment(original) } })
   }
 
   const copy = async () => {
-    await navigator.clipboard.writeText(toMarkdown(state.comments, location.href))
+    await navigator.clipboard.writeText(toMarkdown(view.comments, location.href))
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
 
   // barra trascinabile dalla maniglia; la posizione resta per le visite successive
+  const moved = useRef(false)
   const startDrag = (e: PointerEvent) => {
     const dock = dockRef.current
     if (!dock) return
     e.preventDefault()
+    moved.current = false
     const r = dock.getBoundingClientRect()
     const dx = e.clientX - r.left
     const dy = e.clientY - r.top
@@ -280,6 +329,7 @@ export function App({ conn, host, subscribe }: Props) {
     handle.setPointerCapture(e.pointerId)
     let last: BarPos = { x: r.left, y: r.top }
     const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - dx - r.left) + Math.abs(ev.clientY - dy - r.top) > 4) moved.current = true
       last = clampBar({ x: ev.clientX - dx, y: ev.clientY - dy }, { w: r.width, h: r.height }, { w: window.innerWidth, h: window.innerHeight })
       setBarPos(last)
     }
@@ -294,12 +344,22 @@ export function App({ conn, host, subscribe }: Props) {
     handle.addEventListener("pointercancel", up)
   }
 
+  // posizione iniziale sopra il marchio di Liveblocks (piano Free, in basso a destra)
   // posizione della barra, tenuta dentro lo schermo anche se la finestra si stringe (tick si aggiorna sul resize)
   const dockSize = dockRef.current?.getBoundingClientRect()
   const pos = barPos && dockSize ? clampBar(barPos, { w: dockSize.width, h: dockSize.height }, { w: window.innerWidth, h: window.innerHeight }) : barPos
-  const dockStyle = pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : { right: "16px", bottom: "16px" }
+  const dockStyle = pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : { right: "16px", bottom: "64px" }
   // i pannelli si aprono verso il centro dello schermo
   const dockClass = `dock${pos && pos.y < window.innerHeight / 2 ? " below" : ""}${pos && pos.x < window.innerWidth / 2 ? " from-left" : ""}`
+
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v)
+    saveCollapsed(v)
+    if (v) {
+      setPanel(null)
+      setMoreOpen(false)
+    }
+  }
 
   const togglePanel = (p: "list" | "settings") => {
     setMoreOpen(false)
@@ -347,14 +407,15 @@ export function App({ conn, host, subscribe }: Props) {
           onPage.map((p) => {
             if (p.x === null) return null
             const deletes = settings.pinClick === "delete" && isMine(p.comment)
+            const fresh = unread(p.comment) > 0
             return (
               <button
                 key={p.comment.id}
                 data-pin={p.comment.id}
-                class={`pin ${statusOf(p.comment)}${deletes ? " deletable" : ""}`}
-                style={{ "--c": p.comment.author.color, left: `${p.x}px`, top: `${p.y}px` }}
+                class={`pin ${statusOf(p.comment)}${deletes ? " deletable" : ""}${fresh ? " unread" : ""}`}
+                style={{ "--c": colorOf(p.comment.author), left: `${p.x}px`, top: `${p.y}px` }}
                 aria-expanded={openId === p.comment.id}
-                aria-label={`${deletes ? "Elimina il commento" : "Commento"} ${p.n} di ${p.comment.author.name} (${STATUS_LABEL[statusOf(p.comment)]}): ${p.comment.text}`}
+                aria-label={`${deletes ? "Elimina il commento" : "Commento"} ${p.n} di ${p.comment.author.name} (${STATUS_LABEL[statusOf(p.comment)]}${fresh ? ", risposta nuova di Claude" : ""}): ${p.comment.text}`}
                 title={`${p.comment.author.name}: ${p.comment.text}`}
                 onClick={() => {
                   setDraft(null)
@@ -365,6 +426,7 @@ export function App({ conn, host, subscribe }: Props) {
                 }}
               >
                 {p.n}
+                {fresh && <span class="badge claude" aria-hidden="true" />}
               </button>
             )
           })}
@@ -376,11 +438,9 @@ export function App({ conn, host, subscribe }: Props) {
               <div
                 key={o.connectionId}
                 class="cursor"
-                style={{ "--c": o.presence.person.color, transform: `translate(${o.presence.cursor.x}px, ${o.presence.cursor.y}px)` }}
+                style={{ "--c": colorOf(o.presence.person), transform: `translate(${o.presence.cursor.x}px, ${o.presence.cursor.y}px)` }}
               >
-                <svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true">
-                  <path d="M1 1l16 9.5-7 1.6-3.6 7.4z" fill={o.presence.person.color} stroke="#fff" stroke-width="1.5" />
-                </svg>
+                <CursorMark person={o.presence.person} />
                 <span class="label">{o.presence.person.name}</span>
               </div>
             ),
@@ -395,11 +455,9 @@ export function App({ conn, host, subscribe }: Props) {
             <div
               key={`focus-${o.connectionId}`}
               class="cursor agent"
-              style={{ "--c": person.color, transform: `translate(${target.x + 18}px, ${target.y - 30}px)` }}
+              style={{ "--c": colorOf(person), transform: `translate(${target.x + 18}px, ${target.y - 30}px)` }}
             >
-              <svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true">
-                <path d="M1 1l16 9.5-7 1.6-3.6 7.4z" fill={person.color} stroke="#fff" stroke-width="1.5" />
-              </svg>
+              <CursorMark person={person} />
               <span class="label">
                 {person.name}
                 {o.presence.activity ? ` · ${o.presence.activity}` : ""}
@@ -410,7 +468,7 @@ export function App({ conn, host, subscribe }: Props) {
 
         {/* l'elemento del commento aperto resta evidenziato, così si vede cosa si sta commentando */}
         {(draft?.box ?? openComment?.box) && me && (
-          <Highlight box={(draft?.box ?? openComment?.box)!} color={draft ? me.color : openComment!.comment.author.color} />
+          <Highlight box={(draft?.box ?? openComment?.box)!} color={draft ? me.color : colorOf(openComment!.comment.author)} />
         )}
 
         {draft && me && (
@@ -552,10 +610,11 @@ export function App({ conn, host, subscribe }: Props) {
             {listed.map((p) => (
               <button key={p.comment.id} class="item" onClick={() => openById(p.comment.id)}>
                 <span class="who">
-                  <span class="num" style={{ "--c": p.comment.author.color }}>{p.n}</span>
+                  <span class="num" style={{ "--c": colorOf(p.comment.author) }}>{p.n}</span>
                   {p.comment.author.name}
                   {p.x === null && <span class="tag warn">staccato</span>}
                   <StatusTag comment={p.comment} />
+                  {unread(p.comment) > 0 && <span class="tag new">nuovo</span>}
                   {p.comment.replies.length > 0 && <span class="tag">{p.comment.replies.length === 1 ? "1 risposta" : `${p.comment.replies.length} risposte`}</span>}
                 </span>
                 <span class="text">{p.comment.text}</span>
@@ -599,6 +658,21 @@ export function App({ conn, host, subscribe }: Props) {
           </div>
         )}
 
+        {collapsed ? (
+          <div class="bar mini">
+            <button
+              class="btn icon"
+              onPointerDown={startDrag}
+              onClick={() => { if (!moved.current) setCollapsed(false) }}
+              aria-label={`Apri la barra dei commenti, ${todo} da fare${unreadTotal ? `, ${unreadTotal} risposte di Claude da leggere` : ""}`}
+              title="Apri la barra (trascina per spostarla)"
+            >
+              <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+              {todo > 0 && <span class="badge">{todo}</span>}
+              {unreadTotal > 0 && <span class="badge claude">{unreadTotal}</span>}
+            </button>
+          </div>
+        ) : (
         <div class="bar" role="toolbar" aria-label="Commenti live">
           <span class="grip" onPointerDown={startDrag} title="Trascina per spostare la barra" aria-hidden="true">
             <Icon d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
@@ -613,8 +687,8 @@ export function App({ conn, host, subscribe }: Props) {
             <>
               <div class="avatars" aria-label={`${people.length} persone sulla pagina`}>
                 {people.slice(0, compact ? 2 : 5).map((p, i) => (
-                  <span key={`${p.id}-${i}`} class="avatar" style={{ "--c": p.color }} title={p.name}>
-                    {initials(p.name)}
+                  <span key={`${p.id}-${i}`} class={p.agent ? "avatar claude" : "avatar"} style={{ "--c": colorOf(p) }} title={p.name}>
+                    {p.agent ? <ClaudeLogo size={16} /> : initials(p.name)}
                   </span>
                 ))}
               </div>
@@ -625,11 +699,12 @@ export function App({ conn, host, subscribe }: Props) {
                 class="btn icon list-btn"
                 aria-pressed={panel === "list"}
                 onClick={() => togglePanel("list")}
-                aria-label={`Commenti, ${todo} da fare`}
-                title={`${todo} da fare`}
+                aria-label={`Commenti, ${todo} da fare${unreadTotal ? `, ${unreadTotal} risposte di Claude da leggere` : ""}`}
+                title={`${todo} da fare${unreadTotal ? `, ${unreadTotal} risposte di Claude da leggere` : ""}`}
               >
                 <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
                 {todo > 0 && <span class="badge">{todo}</span>}
+                {unreadTotal > 0 && <span class="badge claude">{unreadTotal}</span>}
               </button>
               {compact ? (
                 <button class="btn icon" aria-pressed={moreOpen} aria-label="Altri controlli" onClick={() => { setPanel(null); setMoreOpen(!moreOpen) }}>
@@ -640,7 +715,11 @@ export function App({ conn, host, subscribe }: Props) {
               )}
             </>
           )}
+          <button class="btn icon" onClick={() => setCollapsed(true)} aria-label="Riduci la barra" title="Riduci la barra">
+            <Icon d="M6 12h12" />
+          </button>
         </div>
+        )}
       </div>
     </div>
   )
@@ -789,9 +868,32 @@ function Highlight({ box, color }: { box: Box; color: string }) {
 
 function Avatar({ person }: { person: Person }) {
   return (
-    <span class="avatar sm" style={{ "--c": person.color }} aria-hidden="true">
-      {initials(person.name)}
+    <span class={person.agent ? "avatar sm claude" : "avatar sm"} style={{ "--c": colorOf(person) }} aria-hidden="true">
+      {person.agent ? <ClaudeLogo size={14} /> : initials(person.name)}
     </span>
+  )
+}
+
+// logo di Claude (la scintilla), nel suo arancione
+const CLAUDE_PATH =
+  "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"
+
+function ClaudeLogo({ size, outline }: { size: number; outline?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      {/* contorno bianco per staccarsi da qualsiasi sfondo della pagina */}
+      {outline && <path d={CLAUDE_PATH} fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round" />}
+      <path d={CLAUDE_PATH} fill={CLAUDE_ORANGE} />
+    </svg>
+  )
+}
+
+// cursore: freccia triangolare piena nel colore della persona, anche per Claude
+function CursorMark({ person }: { person: Person }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+      <path d="M3.5 2.5 L19.5 10.5 L11.6 12.6 L8.5 19.5 Z" fill={colorOf(person)} stroke="#fff" stroke-width="1.6" stroke-linejoin="round" />
+    </svg>
   )
 }
 

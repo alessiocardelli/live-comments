@@ -6,12 +6,16 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "mcp": "node mcp/server.ts"
+    "mcp": "node mcp/server.ts",
+    "setup": "node scripts/setup.mjs",
+    "build:server": "vite build && vite build --config vite.server.config.ts",
+    "start": "node server-dist/server.js"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.6",
     "happy-dom": "^21.0.4",
+    "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^4.1.12"
@@ -22,5 +26,6 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "preact": "^11.2.0",
     "zod": "^4.6.7"
-  }
+  },
+  "license": "MIT"
 }

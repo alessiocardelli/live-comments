@@ -42,7 +42,7 @@ group("markdown per l'agente", () => {
   })
   it("riporta le risposte del thread", () => {
     const c = { ...base, replies: [{ id: "r", author: { id: "b", name: "Claude", color: "#333", agent: true }, text: "Fatto", createdAt: 2 }] }
-    expect(describe(c)).toContain("- Claude: Fatto")
+    expect(describe(c)).toContain("- Claude (agente): Fatto")
   })
 })
 
@@ -55,5 +55,62 @@ group("barra trascinabile", () => {
   })
   it("non tocca una posizione già valida", () => {
     expect(clampBar({ x: 100, y: 200 }, size, view)).toEqual({ x: 100, y: 200 })
+  })
+})
+
+import { needsAttention, unreadAgentReplies } from "./comments"
+import type { Reply } from "./room"
+
+group("commenti che aspettano l'agente", () => {
+  const alessio = base.author
+  const marta = { id: "m", name: "Marta", color: "#111" }
+  const claude = { id: "claude-agent", name: "Claude", color: "#ff7d45", agent: true }
+  let n = 0
+  const reply = (author: Reply["author"], text = "ok"): Reply => ({ id: `r${++n}`, author, text, createdAt: n })
+  // agente = solo le risposte "firmate": qui quelle con id che inizia per s
+  const signed = (r: Reply) => r.id.startsWith("s")
+  const agentReply = (text = "fatto"): Reply => ({ ...reply(claude, text), id: `s${n}` })
+
+  it("commento aperto senza risposte", () => {
+    expect(needsAttention(base, signed)).toBe(true)
+  })
+  it("non torna dopo una risposta dell'agente", () => {
+    expect(needsAttention({ ...base, replies: [agentReply("domanda?")] }, signed)).toBe(false)
+  })
+  it("torna se chi ha scritto il commento risponde dopo l'agente", () => {
+    expect(needsAttention({ ...base, replies: [agentReply(), reply(alessio, "no, più grande")] }, signed)).toBe(true)
+  })
+  it("una risposta di un'altra persona senza @Claude non lo riapre", () => {
+    expect(needsAttention({ ...base, replies: [agentReply(), reply(marta, "concordo")] }, signed)).toBe(false)
+  })
+  it("una risposta con agent:true ma senza firma non conta come agente", () => {
+    expect(needsAttention({ ...base, replies: [reply(claude, "fatto, finto")] }, signed)).toBe(true)
+  })
+  it("preso in carico, risolto o scartato: non chiede attenzione da solo", () => {
+    expect(needsAttention({ ...base, status: "in_progress" }, signed)).toBe(false)
+    expect(needsAttention({ ...base, status: "resolved", resolved: true }, signed)).toBe(false)
+  })
+  it("ultimo messaggio di una persona che chiama @Claude, anche su un commento chiuso", () => {
+    const c = { ...base, status: "resolved" as const, resolved: true, replies: [agentReply(), reply(marta, "@Claude anche il sottotitolo")] }
+    expect(needsAttention(c, signed)).toBe(true)
+  })
+  it("@Claude seguito da una risposta dell'agente non torna", () => {
+    const c = { ...base, status: "resolved" as const, resolved: true, replies: [reply(marta, "@Claude anche qui"), agentReply()] }
+    expect(needsAttention(c, signed)).toBe(false)
+  })
+  it("@Claude nel commento ma non nell'ultima risposta: conta la regola del commento aperto", () => {
+    const c = { ...base, status: "in_progress" as const, replies: [reply(marta, "@Claude vai"), reply(marta, "grazie")] }
+    expect(needsAttention(c, signed)).toBe(false)
+  })
+})
+
+group("risposte di Claude da leggere", () => {
+  const claude = { id: "claude-agent", name: "Claude", color: "#ff7d45", agent: true }
+  const r = (id: string, agent: boolean): Reply => ({ id, author: agent ? claude : base.author, text: id, createdAt: 1 })
+  const c = { ...base, replies: [r("a", true), r("b", false), r("c", true), r("d", true)] }
+  it("senza letture contano tutte", () => expect(unreadAgentReplies(c, undefined)).toBe(3))
+  it("contano solo quelle dopo l'ultima vista", () => {
+    expect(unreadAgentReplies(c, "b")).toBe(2)
+    expect(unreadAgentReplies(c, "d")).toBe(0)
   })
 })

@@ -102,3 +102,26 @@ describe("textSimilarity", () => {
     expect(textSimilarity("abc", "xyz")).toBe(0)
   })
 })
+
+import { newId } from "./identity"
+import { test as t2, expect as e2 } from "vitest"
+t2("newId funziona anche senza crypto.randomUUID (siti in http)", () => {
+  const original = crypto.randomUUID
+  Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true })
+  const id = newId()
+  Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true })
+  e2(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})
+
+describe("dati mascherati", () => {
+  it("salva link senza query string e testo senza email, e riaggancia lo stesso", async () => {
+    const { capture, resolve } = await import("./anchor")
+    document.body.innerHTML = `<div><a href="/reset?token=abc123">Scrivi a mario.rossi@example.com</a><p>altro</p></div>`
+    const a = capture(document.querySelector("a")!)
+    expect(a.attrs.href).toBe("/reset")
+    expect(a.text).toBe("scrivi a [email]")
+    expect(JSON.stringify(a)).not.toMatch(/abc123|mario\.rossi/)
+    const r = resolve(a)
+    expect(r.status).toBe("attached")
+  })
+})

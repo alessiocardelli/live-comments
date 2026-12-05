@@ -6,9 +6,9 @@ button { font: inherit; cursor: pointer; }
 
 /* temi: chiaro (card bianche) e scuro; la barra resta scura in entrambi */
 .lc { --bg: #fff; --fg: #111; --muted: #555; --line: #eee; --line-soft: #f2f2f2; --hover: #f7f7f7; --input: #ccc; --focus: #111;
-  --tag-bg: #f3f4f6; --tag-fg: #374151; --warn-bg: #fef3c7; --warn-fg: #92400e; --prog-bg: #dbeafe; --prog-fg: #1e40af; --ok-bg: #dcfce7; --ok-fg: #166534; }
+  --tag-bg: #f3f4f6; --tag-fg: #374151; --warn-bg: #fef3c7; --warn-fg: #92400e; --prog-bg: #dbeafe; --prog-fg: #1e40af; --ok-bg: #27ee6d; --ok-fg: #06331a; }
 .lc.theme-dark { --bg: #1c1c1f; --fg: #f4f4f5; --muted: #a1a1aa; --line: #2e2e33; --line-soft: #27272a; --hover: #26262b; --input: #3f3f46; --focus: #f4f4f5;
-  --tag-bg: #2e2e33; --tag-fg: #d4d4d8; --warn-bg: #422006; --warn-fg: #fcd34d; --prog-bg: #172554; --prog-fg: #93c5fd; --ok-bg: #052e16; --ok-fg: #86efac; }
+  --tag-bg: #2e2e33; --tag-fg: #d4d4d8; --warn-bg: #422006; --warn-fg: #fcd34d; --prog-bg: #172554; --prog-fg: #93c5fd; --ok-bg: #27ee6d; --ok-fg: #06331a; }
 button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .layer { position: absolute; top: 0; left: 0; width: 0; height: 0; }
@@ -17,7 +17,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px
 
 /* pin piccolo per non coprire la pagina: cresce al passaggio del mouse e quando è aperto; l'area cliccabile resta 28px */
 .pin { position: absolute; width: 20px; height: 20px; margin: -20px 0 0 0; padding: 0; border: 1.5px solid #fff;
-  border-radius: 10px 10px 10px 2px; background: var(--c); color: #fff; font-size: 10px; font-weight: 700; line-height: 1;
+  border-radius: 10px 10px 10px 2px; background: var(--c); color: #111; font-size: 10px; font-weight: 700; line-height: 1;
   box-shadow: 0 1px 4px rgb(0 0 0 / .3); transform-origin: 0 100%; transition: transform .12s ease; }
 .pin::before { content: ""; position: absolute; inset: -5px; }
 .pin:hover, .pin[aria-expanded="true"] { transform: scale(1.4); }
@@ -28,12 +28,12 @@ button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px
 .pin.deletable:hover { background: #b91c1c; }
 
 .cursor { position: absolute; pointer-events: none; transition: transform .08s linear; }
-.cursor svg { display: block; }
+.cursor svg { display: block; margin: -3px 0 0 -3px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .22)); }
 .cursor .label { position: absolute; left: 14px; top: 16px; padding: 2px 8px; border-radius: 10px; background: var(--c);
-  color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  color: #111; font-size: 12px; font-weight: 500; white-space: nowrap; }
 
 .cursor.agent { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
-.cursor.agent .label { animation: lc-pulse 1.6s ease-in-out infinite; }
+.cursor.agent .label { left: 14px; top: 16px; animation: lc-pulse 1.6s ease-in-out infinite; }
 @keyframes lc-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .cursor.agent, .cursor.agent .label { transition: none; animation: none; } }
 
@@ -98,13 +98,17 @@ textarea.with-send { padding-right: 40px; }
 .bar .btn.icon { padding: 6px; }
 .bar .btn[aria-pressed="true"] { background: #fff; color: #111; }
 .bar .btn:focus-visible { outline-color: #fff; }
+.bar.mini { padding: 4px; border-radius: 50%; }
+.bar.mini .btn { position: relative; padding: 9px; border-radius: 50%; cursor: pointer; touch-action: none; }
 .bar kbd { margin-left: 4px; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor; font: inherit; font-size: 11px; opacity: .6; }
 .grip { display: grid; place-items: center; width: 18px; height: 28px; cursor: grab; opacity: .5; touch-action: none; }
 .grip:active { cursor: grabbing; }
 .avatars { display: flex; padding: 0 4px; }
-.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; border: 2px solid #111;
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #111; border: 2px solid #111;
   display: grid; place-items: center; font-size: 10px; font-weight: 700; margin-left: -6px; }
 .avatar:first-child { margin-left: 0; }
+/* Claude: logo arancione su fondo chiaro, riconoscibile tra le iniziali delle persone */
+.avatar.claude { background: #fff; }
 .status { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; margin: 0 4px; flex: none; }
 .status.connected { background: #22c55e; }
 
@@ -132,13 +136,19 @@ textarea.with-send { padding-right: 40px; }
 .segmented { display: flex; gap: 4px; clear: both; }
 .segmented .btn[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 
-.num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--c); color: #fff; font-size: 11px; font-weight: 700; }
+.num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--c); color: #111; font-size: 11px; font-weight: 700; }
 .filters { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .filters .btn { padding: 4px 8px; font-size: 12px; }
 .check { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .list-btn { position: relative; }
 .badge { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ef4444; color: #fff;
   font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+/* risposte di Claude non lette: stesso badge, nel colore di Claude; sulla barra a sinistra, sul pin un punto */
+.badge.claude { background: #ff7d45; color: #111; }
+.list-btn .badge.claude, .bar.mini .badge.claude { right: auto; left: -4px; }
+.pin .badge.claude { top: -5px; right: -5px; min-width: 0; width: 10px; height: 10px; padding: 0; border: 1.5px solid #fff; }
+.pin.unread { opacity: 1; }
+.tag.new { background: #ff7d45; color: #111; }
 
 /* avvisi: in basso al centro, sopra la pagina */
 .toasts { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }

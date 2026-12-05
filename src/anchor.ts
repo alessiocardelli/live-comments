@@ -3,6 +3,8 @@
 // (deploy, contenuti dinamici, responsive) le proviamo in ordine e
 // verifichiamo sempre che l'elemento trovato sia davvero quello giusto.
 
+import { redact, stripQuery } from "./redact"
+
 export type Anchor = {
   tag: string
   id?: string
@@ -23,6 +25,9 @@ export type Resolution =
   | { status: "detached" }
 
 // attributi che di solito restano stabili tra un deploy e l'altro
+// indirizzi: si salvano senza query string e si cercano per prefisso
+const URL_ATTRS = new Set(["href", "src"])
+
 const STABLE_ATTRS = ["data-lc", "data-testid", "data-test", "data-cy", "name", "aria-label", "href", "src", "alt"]
 
 const TEXT_MAX = 120
@@ -38,7 +43,7 @@ export function capture(el: Element, point?: { x: number; y: number }): Anchor {
   const attrs: Record<string, string> = {}
   for (const name of STABLE_ATTRS) {
     const value = el.getAttribute(name)
-    if (value) attrs[name] = value
+    if (value) attrs[name] = URL_ATTRS.has(name) ? stripQuery(value) : redact(value)
   }
 
   return {
@@ -66,7 +71,7 @@ export function resolve(anchor: Anchor, root: ParentNode = document): Resolution
   // 2. attributi stabili: valgono solo se identificano un elemento unico
   const attrEntries = Object.entries(anchor.attrs)
   if (attrEntries.length > 0) {
-    const selector = anchor.tag + attrEntries.map(([k, v]) => `[${k}="${cssEscapeAttr(v)}"]`).join("")
+    const selector = anchor.tag + attrEntries.map(([k, v]) => `[${k}${URL_ATTRS.has(k) ? "^=" : "="}"${cssEscapeAttr(v)}"]`).join("")
     const found = root.querySelectorAll(selector)
     if (found.length === 1) {
       return { status: "attached", element: found[0], strategy: "attrs", confidence: 0.95 }
@@ -137,7 +142,7 @@ export function cssPath(el: Element): string {
 }
 
 function ownText(el: Element): string {
-  return normalize(textOf(el)).slice(0, TEXT_MAX)
+  return normalize(redact(textOf(el))).slice(0, TEXT_MAX)
 }
 
 // testo dei nodi uniti da spazi: textContent attaccherebbe "Piano pro" e "Compra" in "Piano proCompra"
@@ -151,10 +156,10 @@ function textOf(el: Element): string {
 // testo del primo antenato che dice qualcosa in più dell'elemento:
 // distingue due bottoni "Compra" in due card diverse
 function contextText(el: Element): string {
-  const own = normalize(textOf(el))
+  const own = normalize(redact(textOf(el)))
   let node = el.parentElement
   while (node && node.tagName.toLowerCase() !== "body") {
-    const text = normalize(textOf(node))
+    const text = normalize(redact(textOf(node)))
     if (text.length > own.length) return text.slice(0, CONTEXT_MAX)
     node = node.parentElement
   }

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guida di live-comments</title>
+<meta name="description" content="Commenti in tempo reale su qualsiasi sito, con Claude Code nella stanza. Installalo sul tuo server, aggiungi lo script, collega Claude.">
+<meta name="robots" content="noindex">
+<style>
+  :root { --fg: #111; --muted: #5b5b5b; --line: #e6e6e6; --soft: #f6f6f4; --accent: #111; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: #fff; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 96px; }
+  h1 { font-size: 36px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 12px; }
+  h2 { font-size: 22px; letter-spacing: -0.01em; margin: 56px 0 8px; }
+  h3 { font-size: 16px; margin: 24px 0 4px; }
+  p, li { color: #2a2a2a; }
+  .lead { font-size: 18px; color: var(--muted); margin: 0 0 32px; }
+  .step { display: inline-block; font-size: 13px; color: var(--muted); margin-right: 6px; }
+  code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .block { position: relative; margin: 12px 0; }
+  .block pre { margin: 0; padding: 14px 16px; padding-right: 88px; background: #111; color: #f2f2f2; border-radius: 10px; overflow-x: auto;
+    font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .copy { position: absolute; top: 8px; right: 8px; font: 13px system-ui; padding: 5px 10px; border-radius: 6px; border: 0; background: #fff; color: #111; cursor: pointer; }
+  .note { font-size: 14px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 140px; }
+  kbd { font: 13px ui-monospace, Menlo, monospace; padding: 1px 6px; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; background: #fff; }
+  .toc { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>live-comments</h1>
+  <p class="lead">Commenti in tempo reale su qualsiasi sito, fissati agli elementi della pagina. Tu e il tuo team commentate, Claude Code legge, corregge il codice e chiude i commenti mentre lo guardate.</p>
+
+  <ol class="toc">
+    <li><a href="#progetto">Installalo</a></li>
+    <li><a href="#script">Metti lo script sul sito</a></li>
+    <li><a href="#claude">Collega Claude Code</a></li>
+    <li><a href="#uso">Commenta</a></li>
+    <li><a href="#lavoro">Fai lavorare Claude</a></li>
+    <li><a href="#problemi">Se qualcosa non va</a></li>
+  </ol>
+
+  <h2 id="progetto"><span class="step">1</span>Installalo sul tuo server</h2>
+  <p>live-comments gira sui tuoi account: il server dove vuoi tu e i commenti sul tuo Liveblocks. Se stai leggendo questa guida dal tuo server, il primo passo è fatto.</p>
+  <ol>
+    <li>Scarica il codice da <a href="https://github.com/alessiocardelli/live-comments" target="_blank" rel="noopener">GitHub</a> e segui il README per pubblicarlo.</li>
+    <li>Su <a href="https://liveblocks.io" target="_blank" rel="noopener">liveblocks.io</a> crea un progetto solo per live-comments e copia la <strong>Secret key</strong>, quella che inizia con <code>sk_</code>.</li>
+    <li>Genera i codici del progetto e metti le tre variabili sul server:</li>
+  </ol>
+  <div class="block"><pre id="p-setup">npm run setup -- nome-progetto <span class="origin">https://il-tuo-server</span></pre><button class="copy" type="button" data-copy="p-setup">Copia</button></div>
+  <p class="note">Il comando stampa le variabili, lo script per il sito e il comando per Claude Code. Salvali subito: i codici non si recuperano.</p>
+
+  <h2 id="script"><span class="step">2</span>Metti lo script sul sito</h2>
+  <p>Incolla lo script prima di <code>&lt;/body&gt;</code>. Funziona su qualsiasi sito, da una pagina HTML a React, Next.js, Vue o Webflow, anche in locale su <code>localhost</code>.</p>
+  <p>Il modo più semplice è chiederlo a Claude Code.</p>
+  <div class="block"><pre id="p-install">Aggiungi questo script al sito, caricato su tutte le pagine, solo in sviluppo e nelle anteprime. Lo script è questo [incolla qui lo script]</pre><button class="copy" type="button" data-copy="p-install">Copia</button></div>
+  <p class="note">Lo script contiene il codice del progetto, e chi lo legge nel sorgente della pagina potrebbe entrare nei commenti. Per questo va tenuto fuori dalla produzione. Se ti serve sul sito pubblico, fallo caricare solo con un parametro nell'indirizzo che conosce solo il team.</p>
+  <p>Ricarica la pagina: in basso a destra compare la barra scura. Scrivi il tuo nome e sei dentro.</p>
+
+  <h2 id="claude"><span class="step">3</span>Collega Claude Code</h2>
+  <p>Apri il Terminale e incolla il comando stampato al punto 1. Si fa una volta sola, vale per tutte le sessioni.</p>
+  <div class="block"><pre>claude mcp add --transport http live-comments <span class="origin">https://il-tuo-server</span>/api/mcp --header "X-LC-Key: progetto:chiave-agente"</pre></div>
+  <p>Per controllare, apri Claude Code e scrivi <code>/mcp</code>. Deve comparire <code>live-comments</code> collegato. Se hai più progetti, usa un nome diverso per ognuno (al posto di <code>live-comments</code> scrivi ad esempio <code>commenti-rossi</code>).</p>
+
+  <h2 id="uso"><span class="step">4</span>Commenta</h2>
+  <table>
+    <tr><td><strong>Commenta</strong> <kbd>C</kbd></td><td>Clic su un elemento della pagina e scrivi. Il commento resta fissato a quell'elemento anche se la pagina cambia.</td></tr>
+    <tr><td><strong>@ Chiedi a Claude</strong></td><td>Scrivi <code>@Claude</code> nel commento o in una risposta: Claude lo prende per primo.</td></tr>
+    <tr><td><strong>Invia</strong> <kbd>⌘</kbd> <kbd>Invio</kbd></td><td>Su Windows <kbd>Ctrl</kbd> <kbd>Invio</kbd>.</td></tr>
+    <tr><td><strong>Lista</strong></td><td>L'icona con il numero apre la lista dei commenti, con i filtri da fare, chiusi e solo i miei.</td></tr>
+    <tr><td><strong>Pausa</strong> <kbd>P</kbd></td><td>Ferma le animazioni della pagina, per commentare un elemento che si muove.</td></tr>
+    <tr><td><strong>Nascondi</strong> <kbd>H</kbd></td><td>Nasconde i pin per guardare la pagina pulita.</td></tr>
+    <tr><td><strong>Copia</strong></td><td>Copia i commenti aperti in markdown, da incollare a un agente che non usa live-comments.</td></tr>
+    <tr><td><strong>Riduci</strong></td><td>Il trattino a destra riduce la barra a un'icona. Clic sull'icona per riaprirla, trascinala per spostarla.</td></tr>
+  </table>
+  <p>Chi è sulla stessa pagina con lo stesso progetto vede in diretta commenti, risposte e cursori. Ogni pagina ha i suoi commenti.</p>
+
+  <h2 id="lavoro"><span class="step">5</span>Fai lavorare Claude</h2>
+  <p>In Claude Code, nella cartella del sito, incolla questo e cambia l'indirizzo con quello della tua pagina:</p>
+  <div class="block"><pre id="p-work">Lavora sui commenti di live-comments su http://localhost:3000/ . Per ogni commento aperto: lc_start, correggi il codice, poi lc_resolve spiegando in una riga cosa hai fatto. Se un commento non va fatto o non è chiaro, lc_dismiss con il motivo. Quando non ce ne sono più, resta in ascolto con lc_watch e ripeti, finché non ti dico di fermarti.</pre><button class="copy" type="button" data-copy="p-work">Copia</button></div>
+  <p>Sulla pagina vedrai comparire Claude tra le persone collegate, il suo cursore sul commento a cui lavora e le sue risposte nei thread.</p>
+  <p class="note">Claude lavora solo se una sessione di Claude Code è aperta e in ascolto. Se chiudi Claude Code, i commenti restano lì e li riprende la volta dopo.</p>
+
+  <h2 id="problemi"><span class="step">6</span>Se qualcosa non va</h2>
+  <table>
+    <tr><td>La barra non compare</td><td>Controlla che lo script sia nella pagina e che progetto e codice siano giusti. La console del browser dice "mancano data-project e data-code" se non li trova.</td></tr>
+    <tr><td>Barra collegata male, errore su <code>/api/auth</code></td><td>Controlla le tre variabili sul server. Serve la Secret key di Liveblocks (<code>sk_</code>), non la Public key (<code>pk_</code>).</td></tr>
+    <tr><td>Pallino grigio nella barra</td><td>Non riesce a collegarsi. Di solito è il codice sbagliato o manca la connessione.</td></tr>
+    <tr><td>Claude non trova i commenti</td><td>L'indirizzo che gli dai deve essere quello della pagina, compreso il percorso (<code>/prezzi</code> e <code>/</code> sono pagine diverse) e la porta (<code>localhost:3000</code>).</td></tr>
+    <tr><td><code>/mcp</code> dice "non collegato"</td><td>Rilancia il comando stampato al punto 1, con progetto e chiave agente separati da due punti, senza spazi. Il codice dello script qui non funziona.</td></tr>
+  </table>
+</main>
+<script>
+  // gli esempi mostrano l'indirizzo del server che sta servendo la guida
+  for (const el of document.querySelectorAll(".origin")) el.textContent = location.origin
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copy]")
+    if (!btn) return
+    await navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).textContent)
+    btn.textContent = "Copiato"
+    setTimeout(() => (btn.textContent = "Copia"), 1500)
+  })
+</script>
+</body>
+</html>
