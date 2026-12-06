@@ -4,6 +4,7 @@
 // verifichiamo sempre che l'elemento trovato sia davvero quello giusto.
 
 import { redact, stripQuery } from "./redact"
+import { sourceOf, type Source } from "./source"
 
 export type Anchor = {
   tag: string
@@ -16,6 +17,8 @@ export type Anchor = {
   offset: { x: number; y: number }
   viewport: number
   url: string
+  // componente e file sorgente, solo se la pagina gira in sviluppo (React o Vue)
+  source?: Source
 }
 
 export type Strategy = "id" | "attrs" | "path" | "fingerprint"
@@ -46,7 +49,9 @@ export function capture(el: Element, point?: { x: number; y: number }): Anchor {
     if (value) attrs[name] = URL_ATTRS.has(name) ? stripQuery(value) : redact(value)
   }
 
+  const source = sourceOf(el)
   return {
+    ...(source && { source }),
     tag: el.tagName.toLowerCase(),
     id: isStableId(el.id) ? el.id : undefined,
     attrs,

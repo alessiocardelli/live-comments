@@ -39,7 +39,7 @@ Strumenti del server MCP `live-comments` (vogliono tutti l'indirizzo completo de
 
 Giro:
 1. `lc_get_pending` sulla pagina indicata.
-2. Per ogni commento: `lc_start`, trova l'elemento nel codice con selettore, testo e contesto della descrizione, correggi, `lc_resolve` con una riga. Se il commento è ambiguo, `lc_reply` con una domanda e passa al successivo.
+2. Per ogni commento: `lc_start`, trova l'elemento nel codice: se la descrizione ha "componente" e "file sorgente" (sito in sviluppo con React o Vue) parti da lì, altrimenti usa selettore, testo e contesto; correggi, `lc_resolve` con una riga. Se il commento è ambiguo, `lc_reply` con una domanda e passa al successivo.
 3. Finiti i commenti, `lc_watch` in ciclo finché la persona non dice di fermarti. Ogni commento che restituisce segue il punto 2. Restituisce anche quelli scritti mentre lavoravi, e lo stesso commento finché non rispondi, lo chiudi o lo scarti.
 
 Regole:

@@ -83,6 +83,7 @@
   <p>In Claude Code, nella cartella del sito, incolla questo e cambia l'indirizzo con quello della tua pagina:</p>
   <div class="block"><pre id="p-work">Lavora sui commenti di live-comments su http://localhost:3000/ . Per ogni commento aperto: lc_start, correggi il codice, poi lc_resolve spiegando in una riga cosa hai fatto. Se un commento non va fatto o non è chiaro, lc_dismiss con il motivo. Quando non ce ne sono più, resta in ascolto con lc_watch e ripeti, finché non ti dico di fermarti.</pre><button class="copy" type="button" data-copy="p-work">Copia</button></div>
   <p>Sulla pagina vedrai comparire Claude tra le persone collegate, il suo cursore sul commento a cui lavora e le sue risposte nei thread.</p>
+  <p class="note">Se il sito gira in sviluppo con React o Vue, ogni commento si porta dietro anche il nome del componente e il file sorgente dell'elemento: Claude apre subito il file giusto. In produzione non ci sono, e Claude cerca l'elemento dal testo e dal selettore.</p>
   <p class="note">Claude lavora solo se una sessione di Claude Code è aperta e in ascolto. Se chiudi Claude Code, i commenti restano lì e li riprende la volta dopo.</p>
 
   <h2 id="problemi"><span class="step">6</span>Se qualcosa non va</h2>

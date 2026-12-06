@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
 import type { RefObject } from "preact"
 import { capture, resolve, type Anchor } from "../anchor"
+import { preciseFile } from "../source"
 import { CLAUDE_ORANGE, colorOf, initials, loadIdentity, saveIdentity, type Person } from "../identity"
 import type { CommentData, Connection, Reply, RoomState } from "../room"
 import { isClosed, statusOf, STATUS_LABEL, toMarkdown, unreadAgentReplies } from "../comments"
@@ -190,7 +191,12 @@ export function App({ conn, host, subscribe }: Props) {
       if (isOurs(e) || !(e.target instanceof Element)) return
       e.preventDefault()
       e.stopPropagation()
-      setDraft({ anchor: capture(e.target, { x: e.clientX, y: e.clientY }), x: e.pageX, y: e.pageY, box: pageBox(e.target.getBoundingClientRect()) })
+      const anchor = capture(e.target, { x: e.clientX, y: e.clientY })
+      setDraft({ anchor, x: e.pageX, y: e.pageY, box: pageBox(e.target.getBoundingClientRect()) })
+      // React 19: file e riga veri arrivano dalla mappa sorgente, di solito prima che il commento sia scritto
+      preciseFile(e.target).then((file) => {
+        if (file) setDraft((d) => (d && d.anchor === anchor ? { ...d, anchor: { ...anchor, source: { ...anchor.source, file } } } : d))
+      })
       setOpenId(null)
       setPanel(null)
       setMoreOpen(false)

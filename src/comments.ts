@@ -73,6 +73,8 @@ export function describe(c: CommentData, isAgent: IsAgent = flaggedAgent): strin
     "Elemento commentato:",
     `- tag: <${a.tag}>${attrs ? ` ${attrs}` : ""}`,
     `- selettore: ${a.path}`,
+    a.source?.component ? `- componente: ${a.source.component}` : "",
+    a.source?.file ? `- file sorgente: ${a.source.file}` : "",
     a.text ? `- testo dell'elemento: "${a.text}"` : "- elemento senza testo",
     a.context ? `- contesto intorno: "${a.context}"` : "",
     `- pagina: ${a.url}, larghezza schermo di chi ha commentato: ${a.viewport}px`,
