@@ -34,6 +34,7 @@ Strumenti del server MCP `live-comments` (vogliono tutti l'indirizzo completo de
 | `lc_reply` | per una domanda o un aggiornamento, senza chiudere |
 | `lc_resolve` | dopo la correzione, con una riga su cosa hai fatto |
 | `lc_dismiss` | se non va fatto o non è chiaro, con il motivo |
+| `lc_delete` | solo se la persona lo chiede in chat: elimina un commento già risolto o scartato, uno per chiamata (gli id con `lc_get_pending` e `closed: true`) |
 | `lc_watch` | quando non ce ne sono più: aspetta il prossimo su tutte le pagine del sito (massimo 50 secondi, poi richiamalo subito) |
 
 Giro:
