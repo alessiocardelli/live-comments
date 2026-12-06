@@ -15,16 +15,16 @@ Controlla le condizioni d'uso dei piani gratuiti dei servizi che scegli, sopratt
 
 ```bash
 npm install
-npm run setup -- nome-progetto https://il-tuo-server
+npm run setup -- nome-progetto https://il-tuo-server staging.sito.it,localhost
 ```
 
-Il secondo comando stampa le variabili, lo script per il sito e il comando per Claude Code.
+Il secondo comando stampa le variabili, lo script per il sito e il comando per Claude Code. Il terzo argomento sono i domini da cui vale il codice della pagina (predefinito `localhost`): `sito.it` vale su ogni porta, `localhost:3000` solo su quella porta, `*.sito.it` sui sottodomini. Da un altro dominio la barra non entra, e da un dominio ammesso apre solo le pagine di quel dominio. Vale per i browser: uno script fuori dal browser può fingere il dominio, per cui il codice resta comunque da tenere fuori dal sito pubblico.
 
 | Variabile | Cos'è |
 |---|---|
 | `LIVEBLOCKS_SECRET_KEY` | la tua Secret key di Liveblocks |
 | `LC_SIGNING_KEY` | firma le risposte di Claude e gli id delle persone |
-| `LC_PROJECTS` | i tuoi progetti, solo le impronte dei codici |
+| `LC_PROJECTS` | i tuoi progetti: impronte dei codici e domini ammessi (`hosts`, si possono cambiare a mano) |
 
 ### Server Node (VPS, container, servizi per app Node)
 

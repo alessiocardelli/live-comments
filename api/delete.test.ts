@@ -105,7 +105,7 @@ describe("lc_get_pending con closed", () => {
     const { body } = await call("lc_get_pending", { url: URL_A, closed: true })
     const out = body.result!.content[0].text
     expect(out).toMatch(/^3 commenti chiusi/)
-    expect(out).toContain("Commento risolto")
-    expect(out).not.toContain("Commento aperto")
+    expect(out).toContain("(id risolto)")
+    expect(out).not.toContain("(id aperto)")
   })
 })

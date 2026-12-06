@@ -1,6 +1,6 @@
 // Progetti e codici. Ogni installazione serve solo i progetti di chi l'ha pubblicata:
 // - LIVEBLOCKS_SECRET_KEY: la sua chiave Liveblocks
-// - LC_PROJECTS: {"nome": {"codeHash": "<sha256>", "agentHash": "<sha256>"}}, si genera con "npm run setup"
+// - LC_PROJECTS: {"nome": {"codeHash": "<sha256>", "agentHash": "<sha256>", "hosts": ["sito.it", "localhost"]}}, si genera con "npm run setup"
 // - LC_SIGNING_KEY: firma le risposte di Claude e gli id delle persone
 // Due codici per progetto: il codice della pagina (sta nello script, quindi è pubblico nell'HTML)
 // apre solo le stanze dalla barra; la chiave agente apre solo l'MCP.
@@ -26,11 +26,16 @@ function masterKeys(): string[] {
   return previous ? [masterKey(), previous] : [masterKey()]
 }
 
-type Project = { codeHash: string; agentHash?: string }
+// hosts: domini da cui vale il codice della pagina. Senza elenco vale da qualsiasi sito (installazioni vecchie)
+type Project = { codeHash: string; agentHash?: string; hosts?: string[] }
+
+function entryOf(project: string): Project | undefined {
+  return (JSON.parse(process.env.LC_PROJECTS ?? "{}") as Record<string, Project>)[project]
+}
 
 function unlock(kind: "page" | "agent", project: unknown, code: unknown): string | null {
   if (typeof project !== "string" || typeof code !== "string" || !/^[a-z0-9-]{1,48}$/.test(project)) return null
-  const entry = (JSON.parse(process.env.LC_PROJECTS ?? "{}") as Record<string, Project>)[project]
+  const entry = entryOf(project)
   // progetto senza agentHash: l'MCP resta chiuso
   const hash = kind === "page" ? entry?.codeHash : entry?.agentHash
   if (!hash || !equal(createHash("sha256").update(code).digest(), Buffer.from(hash, "hex"))) return null
@@ -40,6 +45,24 @@ function unlock(kind: "page" | "agent", project: unknown, code: unknown): string
 // chiave Liveblocks del progetto dal codice della pagina (per /api/auth), oppure null
 export function projectSecret(project: unknown, code: unknown): string | null {
   return unlock("page", project, code)
+}
+
+// Un dominio dell'elenco vale così:
+// - "sito.it" solo quel dominio, su qualsiasi porta ("localhost" = tutte le porte del computer)
+// - "localhost:3000" solo quella porta
+// - "*.sito.it" i sottodomini di sito.it (non sito.it stesso)
+export function hostMatches(pattern: string, host: string): boolean {
+  const p = pattern.trim().toLowerCase()
+  const h = host.toLowerCase()
+  const hostname = h.replace(/:\d+$/, "")
+  if (p.startsWith("*.")) return hostname.endsWith(p.slice(1))
+  return /:\d+$/.test(p) ? p === h : p === hostname
+}
+
+// null = nessun elenco, il codice vale ovunque
+export function projectHosts(project: string): string[] | null {
+  const hosts = entryOf(project)?.hosts
+  return Array.isArray(hosts) && hosts.length ? hosts : null
 }
 
 // chiave Liveblocks del progetto dalla chiave agente (per /api/mcp), oppure null

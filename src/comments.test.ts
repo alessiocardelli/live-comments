@@ -32,9 +32,9 @@ group("markdown per l'agente", () => {
       "https://x.it/",
     )
     expect(md).toContain("# 2 commenti aperti su https://x.it/")
-    expect(md).toContain("## Commento c1")
+    expect(md).toContain("## Commento 1 (id c1)")
     expect(md).toContain("(preso in carico)")
-    expect(md).not.toContain("c3")
+    expect(md).not.toContain("id c3")
     expect(md).toContain("- selettore: main > h1")
   })
   it("pagina senza commenti aperti", () => {

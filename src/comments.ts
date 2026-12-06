@@ -62,11 +62,16 @@ export function unreadAgentReplies(c: CommentData, lastReadId: string | undefine
   return c.replies.slice(from).filter(isAgent).length
 }
 
-export function describe(c: CommentData, isAgent: IsAgent = flaggedAgent): string {
+// numero del pin: posizione del commento sulla pagina, in ordine di creazione, chiusi compresi (come nella barra)
+export function pinNumbers(comments: CommentData[]): Map<string, number> {
+  return new Map([...comments].sort((a, b) => a.createdAt - b.createdAt).map((c, i) => [c.id, i + 1]))
+}
+
+export function describe(c: CommentData, isAgent: IsAgent = flaggedAgent, n?: number): string {
   const a = c.anchor
   const attrs = Object.entries(a.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")
   const lines = [
-    `## Commento ${c.id}`,
+    n ? `## Commento ${n} (id ${c.id})` : `## Commento ${c.id}`,
     `Autore: ${c.author.name} (${STATUS_LABEL[statusOf(c)]})${asksClaude(c, isAgent) ? ", chiede a @Claude" : ""}`,
     `Testo: ${c.text}`,
     "",
@@ -94,5 +99,6 @@ export function describe(c: CommentData, isAgent: IsAgent = flaggedAgent): strin
 export function toMarkdown(comments: CommentData[], url: string): string {
   const open = comments.filter((c) => !isClosed(c))
   if (!open.length) return `Nessun commento aperto su ${url}.`
-  return `# ${open.length === 1 ? "1 commento aperto" : `${open.length} commenti aperti`} su ${url}\n\n${open.map((c) => describe(c)).join("\n\n")}`
+  const pins = pinNumbers(comments)
+  return `# ${open.length === 1 ? "1 commento aperto" : `${open.length} commenti aperti`} su ${url}\n\n${open.map((c) => describe(c, flaggedAgent, pins.get(c.id))).join("\n\n")}`
 }

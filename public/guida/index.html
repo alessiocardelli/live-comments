@@ -51,8 +51,9 @@
     <li>Su <a href="https://liveblocks.io" target="_blank" rel="noopener">liveblocks.io</a> crea un progetto solo per live-comments e copia la <strong>Secret key</strong>, quella che inizia con <code>sk_</code>.</li>
     <li>Genera i codici del progetto e metti le tre variabili sul server:</li>
   </ol>
-  <div class="block"><pre id="p-setup">npm run setup -- nome-progetto <span class="origin">https://il-tuo-server</span></pre><button class="copy" type="button" data-copy="p-setup">Copia</button></div>
+  <div class="block"><pre id="p-setup">npm run setup -- nome-progetto <span class="origin">https://il-tuo-server</span> staging.tuo-sito.it,localhost</pre><button class="copy" type="button" data-copy="p-setup">Copia</button></div>
   <p class="note">Il comando stampa le variabili, lo script per il sito e il comando per Claude Code. Salvali subito: i codici non si recuperano.</p>
+  <p class="note">L'ultima parte sono i domini dove userai la barra, separati da virgola: il codice funziona solo lì. <code>localhost</code> vale per tutte le porte del tuo computer, <code>*.tuo-sito.it</code> per tutti i sottodomini. Se la lasci vuota vale solo <code>localhost</code>.</p>
 
   <h2 id="script"><span class="step">2</span>Metti lo script sul sito</h2>
   <p>Incolla lo script prima di <code>&lt;/body&gt;</code>. Funziona su qualsiasi sito, da una pagina HTML a React, Next.js, Vue o Webflow, anche in locale su <code>localhost</code>.</p>
@@ -72,6 +73,7 @@
     <tr><td><strong>@ Chiedi a Claude</strong></td><td>Scrivi <code>@Claude</code> nel commento o in una risposta: Claude lo prende per primo.</td></tr>
     <tr><td><strong>Invia</strong> <kbd>⌘</kbd> <kbd>Invio</kbd></td><td>Su Windows <kbd>Ctrl</kbd> <kbd>Invio</kbd>.</td></tr>
     <tr><td><strong>Lista</strong></td><td>L'icona con il numero apre la lista dei commenti, con i filtri da fare, chiusi e solo i miei.</td></tr>
+    <tr><td><strong>Numeri</strong></td><td>Ogni pin ha un numero, lo stesso che vede Claude: in chat puoi dirgli "sistema il 3".</td></tr>
     <tr><td><strong>Pausa</strong> <kbd>P</kbd></td><td>Ferma le animazioni della pagina, per commentare un elemento che si muove.</td></tr>
     <tr><td><strong>Nascondi</strong> <kbd>H</kbd></td><td>Nasconde i pin per guardare la pagina pulita.</td></tr>
     <tr><td><strong>Copia</strong></td><td>Copia i commenti aperti in markdown, da incollare a un agente che non usa live-comments.</td></tr>
@@ -84,13 +86,14 @@
   <div class="block"><pre id="p-work">Lavora sui commenti di live-comments su http://localhost:3000/ . Per ogni commento aperto: lc_start, correggi il codice, poi lc_resolve spiegando in una riga cosa hai fatto. Se un commento non va fatto o non è chiaro, lc_dismiss con il motivo. Quando non ce ne sono più, resta in ascolto con lc_watch e ripeti, finché non ti dico di fermarti.</pre><button class="copy" type="button" data-copy="p-work">Copia</button></div>
   <p>Sulla pagina vedrai comparire Claude tra le persone collegate, il suo cursore sul commento a cui lavora e le sue risposte nei thread.</p>
   <p class="note">Se il sito gira in sviluppo con React o Vue, ogni commento si porta dietro anche il nome del componente e il file sorgente dell'elemento: Claude apre subito il file giusto. In produzione non ci sono, e Claude cerca l'elemento dal testo e dal selettore.</p>
+  <p>Per sapere dove ci sono commenti, chiedi a Claude "quali pagine hanno commenti aperti?": li elenca pagina per pagina, aperti e chiusi.</p>
   <p class="note">Claude lavora solo se una sessione di Claude Code è aperta e in ascolto. Se chiudi Claude Code, i commenti restano lì e li riprende la volta dopo.</p>
 
   <h2 id="problemi"><span class="step">6</span>Se qualcosa non va</h2>
   <table>
     <tr><td>La barra non compare</td><td>Controlla che lo script sia nella pagina e che progetto e codice siano giusti. La console del browser dice "mancano data-project e data-code" se non li trova.</td></tr>
     <tr><td>Barra collegata male, errore su <code>/api/auth</code></td><td>Controlla le tre variabili sul server. Serve la Secret key di Liveblocks (<code>sk_</code>), non la Public key (<code>pk_</code>).</td></tr>
-    <tr><td>Pallino grigio nella barra</td><td>Non riesce a collegarsi. Di solito è il codice sbagliato o manca la connessione.</td></tr>
+    <tr><td>Pallino grigio nella barra</td><td>Non riesce a collegarsi. Di solito è il codice sbagliato, il dominio della pagina non è tra quelli ammessi (errore 403 "dominio non ammesso" nella console) o manca la connessione.</td></tr>
     <tr><td>Claude non trova i commenti</td><td>L'indirizzo che gli dai deve essere quello della pagina, compreso il percorso (<code>/prezzi</code> e <code>/</code> sono pagine diverse) e la porta (<code>localhost:3000</code>).</td></tr>
     <tr><td><code>/mcp</code> dice "non collegato"</td><td>Rilancia nella cartella del sito il comando stampato al punto 1, con progetto e chiave agente separati da due punti, senza spazi. Il codice dello script qui non funziona.</td></tr>
   </table>

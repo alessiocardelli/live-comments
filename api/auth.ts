@@ -1,11 +1,14 @@
 // Autenticazione delle stanze: la barra manda progetto e codice, qui li controllo
 // e do un token valido solo per le stanze di quel progetto (lc:<progetto>/...),
 // firmato con la chiave Liveblocks del progetto. Accetta solo il codice della pagina, mai la chiave agente.
+// Se il progetto ha l'elenco dei domini, il codice vale solo dalle pagine di quei domini (intestazione Origin,
+// che il browser scrive da solo) e il token apre solo le stanze del dominio da cui arriva la richiesta.
+// È una barriera per i browser: uno script fuori dal browser può falsare Origin, e resta il limite per IP.
 // Insieme al token manda la chiave pubblica con cui la barra verifica le risposte di Claude
 // e la firma dell'id della persona (vedi signUserId).
 import { Liveblocks } from "@liveblocks/node"
 import { clientIp, limited } from "./_limit.js"
-import { agentPublicKey, projectSecret, roomPrefix, signUserId, validUserId, validUserSig } from "./_projects.js"
+import { agentPublicKey, hostMatches, projectHosts, projectSecret, roomPrefix, signUserId, validUserId, validUserSig } from "./_projects.js"
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -34,7 +37,16 @@ export async function POST(request: Request) {
   // la chiave Liveblocks è quella del progetto: dello studente, o di Alessio per i progetti storici
   const secret = projectSecret(input?.project, input?.code)
   if (!secret || !input?.project) return reply(403, '{"error":"codice non valido"}')
-  const prefix = roomPrefix(input.project)
+  let prefix = roomPrefix(input.project)
+  const hosts = projectHosts(input.project)
+  if (hosts) {
+    let host = ""
+    try {
+      host = new URL(request.headers.get("origin") ?? "").host
+    } catch {}
+    if (!host || !hosts.some((h) => hostMatches(h, host))) return reply(403, '{"error":"dominio non ammesso per questo progetto"}')
+    prefix = `${prefix}${host}/`
+  }
   if (input.room && !input.room.startsWith(prefix)) return reply(403, '{"error":"stanza fuori dal progetto"}')
 
   // l'id dell'agente non si prende dal browser; un id non firmato è una persona nuova: massimo 10 all'ora per IP
